@@ -1,6 +1,7 @@
-from fastapi import APIRouter
-from pydantic import BaseModel, UUID4, EmailStr
+from fastapi import APIRouter, status
+from pydantic import BaseModel, UUID4, EmailStr, validator
 from datetime import datetime
+import re
 
 
 class Phone(BaseModel):
@@ -14,6 +15,19 @@ class User(BaseModel):
     email: EmailStr
     password: str
     phones: list[Phone]
+
+    @validator("password")
+    def validate_password(cls, password: str):
+        if not re.search(r"[a-z]", password):
+            raise ValueError(
+                "La contraseña debe tener al menos una mayúscula, 2 dígitos y una minúscula.")
+        if not re.search(r"[A-Z]", password):
+            raise ValueError(
+                "La contraseña debe tener al menos una mayúscula, 2 dígitos y una minúscula.")
+        if len(re.findall(r"\d", password)) < 2:
+            raise ValueError(
+                "La contraseña debe tener al menos una mayúscula, 2 dígitos y una minúscula.")
+        return password
 
 
 class CreateUserResponse(BaseModel):
@@ -29,19 +43,13 @@ class ErrorResponse(BaseModel):
     mensaje: str
 
 
-UserResponses = {
-    404: {"mensaje": "Not found"},
-    422: {"mensaje": "Error de validación"},
-    200: CreateUserResponse,
-},
-
 router = APIRouter(
     prefix="/users",
     tags=["users"],
     responses={
-        404: {"model": ErrorResponse},
-        422: {"model": ErrorResponse},
-        200: {"model": CreateUserResponse},
+        status.HTTP_404_NOT_FOUND: {"model": ErrorResponse},
+        status.HTTP_422_UNPROCESSABLE_ENTITY: {"model": ErrorResponse},
+        status.HTTP_200_OK: {"model": CreateUserResponse},
     },
 )
 
