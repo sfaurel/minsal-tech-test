@@ -2,15 +2,21 @@ services:
 
   mongo:
     image: mongo:4.4.29
+    container_name: mongo
     restart: always
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGODB_ADMINUSERNAME}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_ADMINPASSWORD}
     ports:
       - 27017:27017
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - fastapi-mongo-net
 
   mongo-express:
     image: mongo-express:1.0.2-20-alpine3.19
+    container_name: mongo-express
     restart: always
     ports:
       - 8081:8081
@@ -19,3 +25,12 @@ services:
       ME_CONFIG_MONGODB_ADMINPASSWORD: ${MONGODB_ADMINPASSWORD}
       ME_CONFIG_MONGODB_URL: ${MONGODB_URL}
       ME_CONFIG_BASICAUTH: ${BASICAUTH}
+    networks:
+      - fastapi-mongo-net
+
+volumes:
+  mongo_data:
+
+networks:
+  fastapi-mongo-net:
+    name: fastapi-mongo-net

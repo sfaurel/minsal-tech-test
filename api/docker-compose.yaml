@@ -1,0 +1,19 @@
+services:
+  api:
+    build: .
+    container_name: minsal-app
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URI: ${MONGO_URI}
+      MONGO_DB_NAME: ${MONGO_DB_NAME}
+      SECRET_KEY: ${SECRET_KEY}
+      ALGORITHM: ${ALGORITHM}
+
+    networks:
+      - fastapi-mongo-net
+
+
+networks:
+  fastapi-mongo-net:
+    external: true
