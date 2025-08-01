@@ -1,42 +1,8 @@
 from fastapi import APIRouter, status
-from pydantic import BaseModel, UUID4, EmailStr, validator
-from datetime import datetime
-import re
-
-
-class Phone(BaseModel):
-    number: str
-    citycode: str
-    countrycode: str
-
-
-class User(BaseModel):
-    name: str
-    email: EmailStr
-    password: str
-    phones: list[Phone]
-
-    @validator("password")
-    def validate_password(cls, password: str):
-        if not re.search(r"[a-z]", password):
-            raise ValueError(
-                "La contraseña debe tener al menos una mayúscula, 2 dígitos y una minúscula.")
-        if not re.search(r"[A-Z]", password):
-            raise ValueError(
-                "La contraseña debe tener al menos una mayúscula, 2 dígitos y una minúscula.")
-        if len(re.findall(r"\d", password)) < 2:
-            raise ValueError(
-                "La contraseña debe tener al menos una mayúscula, 2 dígitos y una minúscula.")
-        return password
-
-
-class CreateUserResponse(BaseModel):
-    id: UUID4
-    created: datetime
-    modified: datetime
-    last_login: datetime
-    token: str
-    isactive: bool
+from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from app.services.user import create_user, get_user_by_email
+from app.schemas.user import User as User, CreateUserResponse
 
 
 class ErrorResponse(BaseModel):
@@ -49,11 +15,28 @@ router = APIRouter(
     responses={
         status.HTTP_404_NOT_FOUND: {"model": ErrorResponse},
         status.HTTP_422_UNPROCESSABLE_ENTITY: {"model": ErrorResponse},
-        status.HTTP_200_OK: {"model": CreateUserResponse},
+        status.HTTP_409_CONFLICT: {"model": ErrorResponse},
+        status.HTTP_201_CREATED: {"model": CreateUserResponse},
     },
 )
 
 
 @router.post("/")
-async def read_user(user: User): User
-pass
+async def read_user(user: User):
+    existing = await get_user_by_email(user.email)
+
+    if existing:
+        return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={"mensaje": "El correo ya registrado"}
+            )
+    new_user = await create_user(user)
+
+    return CreateUserResponse(
+        id=str(new_user.id),
+        created=new_user.created_at,
+        modified=new_user.modified_at,
+        last_login=new_user.last_login,
+        token=new_user.token,
+        isactive=new_user.is_active
+    )

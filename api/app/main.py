@@ -3,12 +3,24 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
+from contextlib import asynccontextmanager
 
-from .routers import users
+from app.db.connection import init_db
+from app.routers import users
 
 root_response = "Test técnico MinSal, consultar documentación en /docs, agregar usuario POST /users"
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    client = await init_db()
+    app.state.mongo_client = client
+
+    yield
+
+    client.close()
+
+app = FastAPI(lifespan=lifespan)
 app.include_router(users.router)
 
 
@@ -21,6 +33,7 @@ def parse_errors(errors: dict):
     else:
         error_msg = first_error["msg"].replace("Value error, ", "")
     return error_msg
+
 
 @app.exception_handler(RequestValidationError)
 async def request_validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -45,3 +58,6 @@ async def validation_exception_handler(request: Request, exc: ValidationError):
 @app.get("/")
 async def root():
     return {"mensaje": root_response}
+
+
+

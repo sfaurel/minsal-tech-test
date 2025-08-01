@@ -1,58 +1,52 @@
-from fastapi.testclient import TestClient
-
-from app.main import app
+import pytest
 from app.routers.users import CreateUserResponse
 
-client = TestClient(app)
+example_user = {
+    "name": "Juan Rodriguez",
+    "email": "juan@rodriguez.org",
+    "password": "Mm12",
+    "phones": [
+        {"number": "1234567", "citycode": "1", "countrycode": "57"}
+    ]
+}
 
 example_invalid_email_user = {
-    "name": "Juan Rodriguez",
-    "email": "invalid-email",
-    "password": "Hunter2",
-    "phones": [
-        {
-            "number": "1234567",
-            "citycode": "1",
-            "countrycode": "57"
-        }
-    ]
+    **example_user,
+    "email": "invalid-email"
 }
 
 example_invalid_password_user = {
-    "name": "Juan Rodriguez",
-    "email": "juan@rodriguez.org",
-    "password": "aaaaaa",
-    "phones": [
-        {
-            "number": "1234567",
-            "citycode": "1",
-            "contrycode": "57"
-        }
-    ]
+    **example_user,
+    "password": "aaaaaa"
 }
 
 
-def test_create_user():
-    response = client.post("/users")
+@pytest.mark.anyio("asyncio")
+async def test_create_user(async_client):
+    response = await async_client.post("/users", json=example_user)
     assert response.status_code == 200
     CreateUserResponse(**response.json())
 
 
-def test_repeated_email():
-    response = client.post("/users")
-    assert response.status_code == 200
-    assert response.json() == {"mensaje": "El correo ya registrado."}
+@pytest.mark.anyio
+async def test_repeated_email(async_client):
+    await async_client.post("/users", json=example_user)
+    response = await async_client.post("/users", json=example_user)
+    assert response.status_code == 409
+    assert response.json() == {"mensaje": "El correo ya registrado"}
 
 
-def test_invalid_email_format():
-    response = client.post("/users", json=example_invalid_email_user)
+@pytest.mark.anyio
+async def test_invalid_email_format(async_client):
+    response = await async_client.post("/users", json=example_invalid_email_user)
     assert response.status_code == 422
     assert response.json() == {
         "mensaje": "Formato de correo inválido. el formato valido es aaaaaaa@dominio.cl."}
 
 
-def test_invalid_password():
-    response = client.post("/users", json=example_invalid_password_user)
+@pytest.mark.anyio
+async def test_invalid_password(async_client):
+    response = await async_client.post("/users", json=example_invalid_password_user)
     assert response.status_code == 422
     assert response.json() == {
         "mensaje": "La contraseña debe tener al menos una mayúscula, 2 dígitos y una minúscula."}
