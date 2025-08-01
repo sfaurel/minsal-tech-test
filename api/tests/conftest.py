@@ -19,7 +19,7 @@ def anyio_backend():
 
 @pytest.fixture(scope="session", autouse=True)
 async def setup_db():
-    db_uri = os.getenv("MONGO_URI")
+    db_uri = os.getenv("MONGO_URI_LOCAL")
     db_name = "minsal_tests"
     client = AsyncIOMotorClient(db_uri)
     await init_beanie(database=client[db_name], document_models=[User])
